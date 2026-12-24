@@ -3,7 +3,6 @@ package com.sohaibdz.bpultimate
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.RectF
 import android.view.MotionEvent
 import android.view.View
@@ -13,23 +12,25 @@ import kotlin.math.min
 
 class PoolTableView(context: Context) : View(context) {
     enum class Mode { DIRECT, BANK }
-    data class Metrics(val angle: Double, val distance: Double)
-
     var mode = Mode.DIRECT
         private set
     var onMetricsChanged: (() -> Unit)? = null
 
     private val felt = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF126447.toInt() }
     private val rail = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF51331F.toInt() }
-    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private val aim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0xFF37A5FF.toInt(); strokeWidth = 3.5f; style = Paint.Style.STROKE
     }
-    private val dashed = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xAAFFFFFF.toInt(); strokeWidth = 2f; style = Paint.Style.STROKE
+    private val guide = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xCCFFFFFF.toInt(); strokeWidth = 2f; style = Paint.Style.STROKE
     }
     private val white = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFF5F7FA.toInt() }
     private val red = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFE34D5B.toInt() }
     private val pocket = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF07110D.toInt() }
+    private val ghost = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xAA37A5FF.toInt(); style = Paint.Style.STROKE; strokeWidth = 2f
+    }
+
     private val cue = floatArrayOf(.28f, .52f)
     private val objectBall = floatArrayOf(.70f, .42f)
     private var active = 0
@@ -45,31 +46,38 @@ class PoolTableView(context: Context) : View(context) {
         val inner = RectF(table.left + 15, table.top + 15, table.right - 15, table.bottom - 15)
         canvas.drawRoundRect(inner, 10f, 10f, felt)
         val pr = radius * 1.5f
-        val points = arrayOf(
+        arrayOf(
             inner.left to inner.top, inner.centerX() to inner.top, inner.right to inner.top,
             inner.left to inner.bottom, inner.centerX() to inner.bottom, inner.right to inner.bottom
-        )
-        points.forEach { canvas.drawCircle(it.first, it.second, pr, pocket) }
+        ).forEach { canvas.drawCircle(it.first, it.second, pr, pocket) }
 
         val c = point(cue)
         val o = point(objectBall)
+        val dx = o.x - c.x
+        val dy = o.y - c.y
+        val length = hypot(dx, dy).coerceAtLeast(1f)
+        val ux = dx / length
+        val uy = dy / length
+        val contactX = o.x - ux * radius * 2f
+        val contactY = o.y - uy * radius * 2f
+
         if (mode == Mode.DIRECT) {
-            canvas.drawLine(c.x, c.y, o.x, o.y, line)
-            val dx = o.x - c.x
-            val dy = o.y - c.y
-            val len = hypot(dx, dy).coerceAtLeast(1f)
-            val ux = dx / len
-            val uy = dy / len
-            canvas.drawLine(o.x, o.y, o.x + ux * table.width() * .22f,
-                o.y + uy * table.width() * .22f, dashed)
+            canvas.drawLine(c.x, c.y, contactX, contactY, aim)
         } else {
-            val hitX = if (o.x > c.x) table.right - 25f else table.left + 25f
-            val t = ((hitX - c.x) / (o.x - c.x).coerceAtLeast(0.001f)).coerceIn(0f, 2f)
-            val hitY = (c.y + (o.y - c.y) * t).coerceIn(table.top + 25f, table.bottom - 25f)
-            canvas.drawLine(c.x, c.y, hitX, hitY, line)
-            canvas.drawLine(hitX, hitY, o.x, o.y, dashed)
-            canvas.drawCircle(hitX, hitY, 5f, white)
+            val bounceRight = contactX >= inner.centerX()
+            val railX = if (bounceRight) inner.right - radius else inner.left + radius
+            val mirrorX = if (bounceRight) 2f * railX - contactX else 2f * railX - contactX
+            val mirrorDx = mirrorX - c.x
+            val t = if (kotlin.math.abs(mirrorDx) < 0.001f) 0f else (railX - c.x) / mirrorDx
+            val bounceY = (c.y + (contactY - c.y) * t).coerceIn(inner.top + radius, inner.bottom - radius)
+            canvas.drawLine(c.x, c.y, railX, bounceY, aim)
+            canvas.drawLine(railX, bounceY, contactX, contactY, guide)
+            canvas.drawCircle(railX, bounceY, 5f, white)
         }
+
+        canvas.drawCircle(contactX, contactY, radius * .82f, ghost)
+        canvas.drawLine(o.x, o.y, o.x + ux * inner.width() * .22f,
+            o.y + uy * inner.width() * .22f, guide)
         canvas.drawCircle(c.x, c.y, radius, white)
         canvas.drawCircle(o.x, o.y, radius, red)
     }
@@ -123,6 +131,6 @@ class PoolTableView(context: Context) : View(context) {
         val dy = (objectBall[1] - cue[1]).toDouble()
         val angle = Math.toDegrees(atan2(-dy, dx))
         val distance = hypot(dx, dy) * 100.0
-        return Metrics(angle, distance).let { it.angle to it.distance }
+        return angle to distance
     }
 }
