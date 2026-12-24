@@ -18,10 +18,24 @@ class MainActivity : Activity() {
     private val text = 0xFFE7F0FC.toInt()
     private lateinit var board: PoolTableView
     private lateinit var stats: TextView
+    private var pendingPanel = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        showHome()
+        if (intent.getBooleanExtra("open_training", false)) showTraining() else showHome()
+    }
+
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        if (intent?.getBooleanExtra("open_training", false) == true) showTraining()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (pendingPanel && Settings.canDrawOverlays(this)) {
+            pendingPanel = false
+            startService(Intent(this, FloatingPanelService::class.java))
+        }
     }
 
     private fun showHome() {
@@ -43,10 +57,10 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(0, 6, 0, 22)
         })
-        page.addView(actionButton("تشغيل القائمة العائمة") { enablePanel() })
+        page.addView(actionButton("تشغيل الدائرة العائمة") { enablePanel() })
         page.addView(actionButton("فتح محاكي الطاولة") { showTraining() })
         page.addView(TextView(this).apply {
-            text = "أدوات تدريب مستقلة — لا تتحكم في لعبة 8 Ball Pool ولا تقرأ شاشتها."
+            text = "تظهر دائرة 8 زرقاء فوق التطبيقات. اضغط عليها لفتح قائمة التدريب."
             textSize = 13f
             setTextColor(0xFF9EB0C6.toInt())
             setPadding(4, 18, 4, 4)
@@ -104,6 +118,7 @@ class MainActivity : Activity() {
 
     private fun enablePanel() {
         if (!Settings.canDrawOverlays(this)) {
+            pendingPanel = true
             startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
         } else {
             startService(Intent(this, FloatingPanelService::class.java))
