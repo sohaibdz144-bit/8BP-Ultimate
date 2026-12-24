@@ -45,6 +45,13 @@ class FloatingPanelService : Service() {
             this.y = y
         }
 
+    private fun panelBackground(color: Int, stroke: Int = 0xFF24527D.toInt()) =
+        GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = dp(16).toFloat()
+            setStroke(dp(1), stroke)
+        }
+
     private fun showBubble() {
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
         val badge = TextView(this).apply {
@@ -55,14 +62,14 @@ class FloatingPanelService : Service() {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(0xFF087BEB.toInt())
-                setStroke(dp(2), 0xFF8CC8FF.toInt())
+                setStroke(dp(2), 0xFFB5DCFF.toInt())
             }
             elevation = dp(8).toFloat()
-            contentDescription = "فتح قائمة 8BP Ultimate"
+            contentDescription = "فتح لوحة 8BP Ultimate التدريبية"
             setOnClickListener { toggleMenu() }
             setOnTouchListener(BubbleDragListener())
         }
-        bubbleParams = overlayParams(dp(58), dp(58), dp(14), dp(190))
+        bubbleParams = overlayParams(dp(54), dp(54), dp(12), dp(190))
         wm.addView(badge, bubbleParams)
         bubble = badge
     }
@@ -72,49 +79,103 @@ class FloatingPanelService : Service() {
             removeMenu()
             return
         }
+
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(13), dp(11), dp(13), dp(11))
-            background = GradientDrawable().apply {
-                setColor(0xF20A1422.toInt())
-                cornerRadius = dp(18).toFloat()
-                setStroke(dp(1), 0xFF168BFF.toInt())
-            }
-            elevation = dp(10).toFloat()
+            setPadding(dp(14), dp(13), dp(14), dp(13))
+            background = panelBackground(0xF20A1422.toInt(), 0xFF168BFF.toInt())
+            elevation = dp(12).toFloat()
         }
+
         card.addView(TextView(this).apply {
-            text = "8BP  •  ULTIMATE"
-            textSize = 15f
-            setTextColor(0xFF42A5FF.toInt())
-            setPadding(dp(4), dp(3), dp(4), dp(9))
+            text = "8BP  ULTIMATE"
+            textSize = 16f
+            setTextColor(0xFF62B4FF.toInt())
+            setPadding(dp(3), 0, dp(3), dp(2))
         })
-        card.addView(menuButton("🎱  فتح تدريب التصويب") { openTraining() })
-        card.addView(menuButton("📐  الزوايا والارتداد") { openTraining() })
-        card.addView(menuButton("✕  إغلاق القائمة") { removeMenu() })
         card.addView(TextView(this).apply {
-            text = "أدوات تدريب مستقلة؛ لا تتحكم في المواجهة المباشرة."
-            textSize = 10f
-            setTextColor(0xFF9EB0C6.toInt())
-            setPadding(dp(4), dp(7), dp(4), 0)
+            text = "TRAINING COMPANION"
+            textSize = 9f
+            letterSpacing = 0.13f
+            setTextColor(0xFF8FAAC7.toInt())
+            setPadding(dp(3), 0, dp(3), dp(12))
         })
-        menuParams = overlayParams(WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT, dp(82), bubbleParams.y)
+
+        val status = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            background = panelBackground(0xFF102B43.toInt(), 0xFF24527D.toInt())
+        }
+        status.addView(TextView(this).apply {
+            text = "●"
+            textSize = 11f
+            setTextColor(0xFF42D392.toInt())
+        })
+        status.addView(TextView(this).apply {
+            text = "  مستقل • وضع التدريب"
+            textSize = 11f
+            setTextColor(0xFFD8E8F8.toInt())
+        })
+        card.addView(status)
+
+        card.addView(menuButton("فتح مختبر التصويب", "تدريب يدوي وحساب المسار") {
+            openTraining()
+        })
+        card.addView(menuButton("محاكاة الزوايا والارتداد", "تجربة ارتداد الكرة على الحواف") {
+            openTraining()
+        })
+
+        card.addView(TextView(this).apply {
+            text = "اسحب الدائرة لتحريكها • اضغط لإخفاء اللوحة"
+            textSize = 9f
+            setTextColor(0xFF91A8C4.toInt())
+            setPadding(dp(3), dp(10), dp(3), dp(5))
+        })
+        card.addView(TextView(this).apply {
+            text = "إغلاق المرافق"
+            textSize = 11f
+            gravity = Gravity.CENTER
+            setTextColor(0xFFFFB5B5.toInt())
+            setPadding(dp(8), dp(9), dp(8), dp(9))
+            background = panelBackground(0xFF38212A.toInt(), 0xFF75404B.toInt())
+            setOnClickListener { stopSelf() }
+        })
+
+        menuParams = overlayParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            dp(74), bubbleParams.y
+        )
         wm.addView(card, menuParams)
         menu = card
     }
 
-    private fun menuButton(label: String, action: () -> Unit) = TextView(this).apply {
-        text = label
-        textSize = 13f
-        gravity = Gravity.CENTER_VERTICAL
-        setTextColor(Color.WHITE)
-        setPadding(dp(10), dp(12), dp(10), dp(12))
-        background = GradientDrawable().apply {
-            setColor(0xFF12365A.toInt())
-            cornerRadius = dp(10).toFloat()
+    private fun menuButton(title: String, subtitle: String, action: () -> Unit) =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(11), dp(10), dp(11), dp(10))
+            background = panelBackground(0xFF12365A.toInt(), 0xFF285D8E.toInt())
+            val titleView = TextView(this@FloatingPanelService).apply {
+                text = title
+                textSize = 12f
+                setTextColor(Color.WHITE)
+            }
+            val subtitleView = TextView(this@FloatingPanelService).apply {
+                text = subtitle
+                textSize = 9f
+                setTextColor(0xFFB3C8DE.toInt())
+                setPadding(0, dp(3), 0, 0)
+            }
+            addView(titleView)
+            addView(subtitleView)
+            setOnClickListener { action() }
+            val gap = dp(7)
+            layoutParams = LinearLayout.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = gap }
         }
-        setOnClickListener { action() }
-    }
 
     private fun openTraining() {
         val launch = packageManager.getLaunchIntentForPackage(packageName)
@@ -137,6 +198,7 @@ class FloatingPanelService : Service() {
         private var startX = 0
         private var startY = 0
         private var moved = false
+
         override fun onTouch(v: View, event: MotionEvent): Boolean {
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
